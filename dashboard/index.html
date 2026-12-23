@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinRisk — Loan Default &amp; Fraud Risk Dashboard (Demo)</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+header,main{max-width:1100px;margin:auto;padding:24px}
+.badge{background:#f59e0b;color:#111827;padding:4px 10px;border-radius:999px;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+.card{background:#1e293b;border-radius:14px;padding:18px}
+.kpi{font-size:2rem;font-weight:700}
+.bar{height:18px;background:#334155;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:#38bdf8}
+label{display:block;margin:12px 0}select,input{width:100%;padding:9px;border-radius:8px}
+</style>
+</head>
+<body>
+<header>
+<span class="badge">DEMO DATA</span>
+<h1>FinRisk — Loan Default &amp; Fraud Risk</h1>
+<p>Portfolio dashboard by Amaan Shaikh using 8,500 simulated loans generated in your browser. Not real customer, bank or employer data; not for lending decisions.</p>
+</header>
+<main>
+<section class="card">
+<h2>Filters</h2>
+<label>Credit band <select id="credit"><option>All</option><option>Excellent</option><option>Good</option><option>Fair</option><option>Poor</option></select></label>
+<label>Loan purpose <select id="purpose"><option>All</option><option>Home</option><option>Auto</option><option>Education</option><option>Personal</option><option>Business</option></select></label>
+<label>Risk simulator: maximum approval risk score <span id="thresholdLabel">65</span>
+<input id="threshold" type="range" min="20" max="95" value="65"></label>
+</section>
+<section class="grid" id="kpis"></section>
+<section class="card"><h2>Default rate by credit band (simulated)</h2><div id="chart"></div></section>
+<section class="card"><h2>How to read this</h2><p>Rates use explicit denominators. Fraud flags mean “prioritise for review” in the simulation, not proven fraud. Changing the simulator threshold trades approval volume against expected simulated defaults.</p></section>
+</main>
+<script>
+// Deterministic pseudo-random generator so the demo is reproducible.
+let seed=42; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+const bands=[['Excellent',0.02],['Good',0.05],['Fair',0.11],['Poor',0.22]];
+const purposes=['Home','Auto','Education','Personal','Business'];
+const loans=Array.from({length:8500},(_,i)=>{
+ const band=bands[Math.floor(rnd()*bands.length)];
+ const risk=Math.min(99,Math.max(1,Math.round(band[1]*260+rnd()*45)));
+ return {id:i+1,credit:band[0],purpose:purposes[Math.floor(rnd()*purposes.length)],
+ amount:Math.round(2000+rnd()*48000),risk,
+ defaulted:rnd()<band[1]+risk/900,fraudFlag:rnd()<0.012+risk/2500};
+});
+const pct=(n,d)=>d?(100*n/d).toFixed(1)+'%':'—';
+function render(){
+ const c=document.querySelector('#credit').value,p=document.querySelector('#purpose').value;
+ const t=+document.querySelector('#threshold').value;
+ document.querySelector('#thresholdLabel').textContent=t;
+ const rows=loans.filter(x=>(c==='All'||x.credit===c)&&(p==='All'||x.purpose===p));
+ const approved=rows.filter(x=>x.risk<=t);
+ const defaults=rows.filter(x=>x.defaulted).length;
+ const fraud=rows.filter(x=>x.fraudFlag).length;
+ const exposure=rows.reduce((s,x)=>s+x.amount,0);
+ const cards=[['Simulated loans',rows.length.toLocaleString('en-GB')],['Default rate',pct(defaults,rows.length)],['Fraud-review flags',pct(fraud,rows.length)],['Simulated exposure','£'+exposure.toLocaleString('en-GB')],['Approved at threshold',pct(approved.length,rows.length)],['Defaults among approved',pct(approved.filter(x=>x.defaulted).length,approved.length)]];
+ document.querySelector('#kpis').innerHTML=cards.map(x=>`<article class="card"><div>${x[0]}</div><div class="kpi">${x[1]}</div></article>`).join('');
+ document.querySelector('#chart').innerHTML=bands.map(([name])=>{
+  const r=rows.filter(x=>x.credit===name);const rate=r.length?100*r.filter(x=>x.defaulted).length/r.length:0;
+  return `<p>${name}: ${rate.toFixed(1)}% (n=${r.length})</p><div class="bar"><i style="width:${Math.min(100,rate*3)}%"></i></div>`;
+ }).join('');
+}
+document.querySelectorAll('select,input').forEach(el=>el.addEventListener('input',render));render();
+</script>
+</body>
+</html>
