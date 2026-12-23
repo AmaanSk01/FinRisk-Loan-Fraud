@@ -1,0 +1,51 @@
+// FinRisk DAX measures — Amaan Shaikh, portfolio/demo project
+// Data: 8,500 simulated loans only. No real customer or employer data.
+// Table assumed: Loans
+
+Simulated Loans =
+COUNTROWS ( Loans )
+
+Simulated Exposure =
+SUM ( Loans[loan_amount] )
+
+Defaulted Loans =
+CALCULATE ( COUNTROWS ( Loans ), Loans[defaulted] = 1 )
+
+Default Rate =
+DIVIDE ( [Defaulted Loans], [Simulated Loans] )
+
+Fraud Review Flags =
+CALCULATE ( COUNTROWS ( Loans ), Loans[fraud_flag] = 1 )
+
+Fraud Review Flag Rate =
+DIVIDE ( [Fraud Review Flags], [Simulated Loans] )
+
+Average Risk Score =
+AVERAGE ( Loans[risk_score] )
+
+Approved Loans (Simulator) =
+VAR Threshold = SELECTEDVALUE ( 'Risk Threshold'[Threshold], 65 )
+RETURN
+    CALCULATE ( COUNTROWS ( Loans ), Loans[risk_score] <= Threshold )
+
+Approval Rate (Simulator) =
+DIVIDE ( [Approved Loans (Simulator)], [Simulated Loans] )
+
+Default Rate Among Approved (Simulator) =
+VAR Threshold = SELECTEDVALUE ( 'Risk Threshold'[Threshold], 65 )
+RETURN
+    DIVIDE (
+        CALCULATE (
+            COUNTROWS ( Loans ),
+            Loans[risk_score] <= Threshold,
+            Loans[defaulted] = 1
+        ),
+        [Approved Loans (Simulator)]
+    )
+
+High-Risk Review Queue =
+CALCULATE (
+    COUNTROWS ( Loans ),
+    Loans[fraud_flag] = 1,
+    Loans[risk_score] >= 70
+)
